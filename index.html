@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asistente de Redimensión LVM para Arch Linux</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #121415;
+            color: #e2e8f0;
+        }
+        .font-mono-code {
+            font-family: 'Fira Code', monospace;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1c2022;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3a4247;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #1793d1;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <!-- Header / Navbar -->
+    <header class="border-b border-gray-800 bg-[#1c2022] px-6 py-4 sticky top-0 z-50 backdrop-blur-md bg-opacity-95">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <!-- Arch Linux Custom SVG Logo -->
+                <svg class="w-8 h-8 text-[#1793d1]" viewBox="0 0 100 100" fill="currentColor">
+                    <path d="M49.9 2.4C44.3 14.1 35 28.5 25.1 41.5 15.1 54.4 4.5 65.8 4.5 73.1c0 9.8 12.1 12.1 23 13.9 7.3 1.2 14.9 1.9 22.4 1.9 7.5 0 15.1-.7 22.4-1.9 10.9-1.8 23-4.1 23-13.9 0-7.3-10.6-18.7-20.6-31.6C74.7 28.5 65.4 14.1 49.9 2.4zm0 21.2c5.8 11.2 11.2 21.3 15.9 30.1-5.1-4.7-10.8-7.2-15.9-7.2-5.1 0-10.8 2.5-15.9 7.2 4.7-8.8 10.1-18.9 15.9-30.1z"/>
+                </svg>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                        Arch LVM Surgeon <span class="text-xs bg-[#1793d1]/20 text-[#1793d1] px-2 py-0.5 rounded-full font-mono">v1.0</span>
+                    </h1>
+                    <p class="text-xs text-gray-400">Acer Aspire Config Assistant & Simulator</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4 text-xs">
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-md bg-gray-800 border border-gray-700">
+                    <span class="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></span>
+                    <span class="text-gray-300 font-mono">zram: 100% Active</span>
+                </div>
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-md bg-gray-800 border border-gray-700">
+                    <span class="text-gray-400">CPU:</span>
+                    <span class="text-[#1793d1] font-mono">Celeron N3050 (Safe Mode)</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 mt-8">
+        <!-- Dashboard Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Panel: Interactive Partition Size Tuner -->
+            <div class="lg:col-span-1 bg-[#24292c] p-6 rounded-xl border border-gray-800 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-semibold text-white">Dimensiones del Disco</h2>
+                        <span class="text-xs text-gray-400">Total: 223.6 GB</span>
+                    </div>
+
+                    <!-- Visual Disk Space Bar -->
+                    <div class="mb-6">
+                        <label class="text-xs text-gray-400 mb-2 block">Mapa de Particiones LVM (Físico/Lógico)</label>
+                        <div class="h-8 w-full rounded-lg overflow-hidden flex border border-gray-900 bg-gray-950 font-mono text-[10px] font-bold text-center">
+                            <!-- Boot Partition -->
+                            <div class="bg-gray-700 text-gray-300 flex items-center justify-center transition-all duration-300" style="width: 5%">
+                                boot
+                            </div>
+                            <!-- Root Partition -->
+                            <div id="visual-root" class="bg-[#1793d1] text-white flex flex-col items-center justify-center transition-all duration-300 relative group" style="width: 15%">
+                                <span>/</span>
+                                <span id="visual-root-lbl" class="text-[8px] font-normal">32G</span>
+                            </div>
+                            <!-- Home Partition -->
+                            <div id="visual-home" class="bg-indigo-900 text-indigo-200 flex flex-col items-center justify-center transition-all duration-300" style="width: 80%">
+                                <span>/home</span>
+                                <span id="visual-home-lbl" class="text-[8px] font-normal">190.3G</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-gray-400 mb-6">
+                        Desliza para elegir cuánto espacio sustraer de <code class="bg-black/40 px-1 rounded text-pink-400">/home</code> para inyectarlo directamente a la partición raíz <code class="bg-black/40 px-1 rounded text-emerald-400">/</code>.
+                    </p>
+
+                    <!-- Interactive Slider Range -->
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between text-sm mb-2">
+                                <span class="text-gray-300 flex items-center gap-1.5">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#1793d1]"></span>
+                                    Tamaño Final Root (/)
+                                </span>
+                                <span class="font-mono text-white font-bold text-base" id="slider-root-val">62 GB</span>
+                            </div>
+                            <input id="size-slider" type="range" min="35" max="100" value="62" class="w-full h-2 bg-gray-900 rounded-lg appearance-none cursor-pointer accent-[#1793d1]">
+                            <div class="flex justify-between text-[10px] text-gray-500 mt-1 font-mono">
+                                <span>Min: 35G</span>
+                                <span>Recomendado: 50G - 65G</span>
+                                <span>Máx: 100G</span>
+                            </div>
+                        </div>
+
+                        <!-- Info Cards -->
+                        <div class="space-y-3 bg-gray-950/60 p-4 rounded-lg border border-gray-800">
+                            <div class="flex justify-between text-xs">
+                                <span class="text-gray-400">Nuevo Tamaño de Root (/) :</span>
+                                <span class="font-mono text-emerald-400" id="info-root">62.0 GiB</span>
+                            </div>
+                            <div class="flex justify-between text-xs">
+                                <span class="text-gray-400">Nuevo Tamaño de Home (/home) :</span>
+                                <span class="font-mono text-indigo-300" id="info-home">160.3 GiB</span>
+                            </div>
+                            <div class="flex justify-between text-xs">
+                                <span class="text-gray-400">Espacio Transferido :</span>
+                                <span class="font-mono text-yellow-500 font-semibold" id="info-transferred">+30.0 GiB</span>
+                            </div>
+                            <div class="pt-2 border-t border-gray-900 flex justify-between text-xs">
+                                <span class="text-gray-400">Espacio Libre en Home :</span>
+                                <span class="font-mono text-green-400" id="info-free-home">~103.0 GiB libres</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custom Note -->
+                <div class="mt-6 pt-4 border-t border-gray-800 text-xs text-gray-500">
+                    💡 <span class="font-semibold">Ventaja LVM:</span> No necesitas "mover" bloques físicamente. La reasignación de espacio lógico es instantánea y no desgasta tu SSD Kingston/SanDisk.
+                </div>
+            </div>
+
+            <!-- Right Panel: Step-by-Step & Terminal Simulator -->
+            <div class="lg:col-span-2 space-y-8">
+                
+                <!-- Test Pre-vuelo (Para asegurar comprensión) -->
+                <div id="quiz-box" class="bg-[#24292c] p-6 rounded-xl border border-gray-800">
+                    <h3 class="text-lg font-semibold text-white mb-2 flex items-center gap-2">
+                        🛡️ Test Rápido Pre-Vuelo
+                        <span id="quiz-status" class="text-xs bg-yellow-500/20 text-yellow-500 px-2 py-0.5 rounded-full font-normal">Pendiente</span>
+                    </h3>
+                    <p class="text-xs text-gray-400 mb-4">
+                        Responde estas preguntas rápidas para asegurarnos de que la cirugía no tenga contratiempos.
+                    </p>
+                    <div class="space-y-4 text-sm" id="quiz-questions">
+                        <!-- Q1 -->
+                        <div class="p-3 bg-gray-950/40 rounded border border-gray-800">
+                            <p class="font-medium text-gray-200 mb-2">1. ¿Se puede ejecutar esta redimensión de Root desde el sistema corriendo normalmente?</p>
+                            <div class="flex gap-4 text-xs">
+                                <button onclick="answerQuiz(1, false, this)" class="px-3 py-1.5 rounded bg-gray-800 hover:bg-gray-700 border border-gray-700 transition">Sí, se puede desmontar / al vuelo</button>
+                                <button onclick="answerQuiz(1, true, this)" class="px-3 py-1.5 rounded bg-gray-800 hover:bg-gray-700 border border-gray-700 transition">No, requiere arrancar la ISO Live</button>
+                            </div>
+                        </div>
+                        <!-- Q2 -->
+                        <div class="p-3 bg-gray-950/40 rounded border border-gray-800">
+                            <p class="font-medium text-gray-200 mb-2">2. Al usar LVM con el comando `--resizefs`...</p>
+                            <div class="flex gap-4 text-xs">
+                                <button onclick="answerQuiz(2, true, this)" class="px-3 py-1.5 rounded bg-gray-800 hover:bg-gray-700 border border-gray-700 transition">Se cambia el tamaño del volumen y del sistema de archivos a la vez</button>
+                                <button onclick="answerQuiz(2, false, this)" class="px-3 py-1.5 rounded bg-gray-800 hover:bg-gray-700 border border-gray-700 transition">Tengo que formatear /home desde cero</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="quiz-success-msg" class="hidden mt-4 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-lg text-xs flex items-center gap-2">
+                        ✅ ¡Test completado con éxito! Tienes claros los conceptos. Ya puedes iniciar el proceso real.
+                    </div>
+                </div>
+
+                <!-- Interactive Wizard Navigation -->
+                <div class="bg-[#24292c] p-6 rounded-xl border border-gray-800">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-lg font-semibold text-white">Procedimiento Guiado Paso a Paso</h3>
+                        <div class="flex items-center gap-2 text-xs font-mono">
+                            <span class="text-gray-400">Progreso:</span>
+                            <span class="text-[#1793d1] font-bold" id="progress-percentage">0%</span>
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="w-full bg-gray-950 h-1.5 rounded-full mb-6 overflow-hidden">
+                        <div id="wizard-progress-bar" class="bg-[#1793d1] h-full w-0 transition-all duration-300"></div>
+                    </div>
+
+                    <!-- Navigation Tabs -->
+                    <div class="flex border-b border-gray-800 mb-6 overflow-x-auto text-xs sm:text-sm whitespace-nowrap">
+                        <button onclick="goToStep(1)" id="tab-1" class="px-4 py-2 border-b-2 border-[#1793d1] text-white font-medium">1. Preparación</button>
+                        <button onclick="goToStep(2)" id="tab-2" class="px-4 py-2 border-b-2 border-transparent text-gray-400 hover:text-white font-medium">2. Arranque Live</button>
+                        <button onclick="goToStep(3)" id="tab-3" class="px-4 py-2 border-b-2 border-transparent text-gray-400 hover:text-white font-medium">3. Terminal LVM</button>
+                        <button onclick="goToStep(4)" id="tab-4" class="px-4 py-2 border-b-2 border-transparent text-gray-400 hover:text-white font-medium">4. Retorno a Arch</button>
+                    </div>
+
+                    <!-- Wizard Panels -->
+                    <!-- Step 1 Panel -->
+                    <div id="panel-1" class="space-y-4">
+                        <h4 class="text-base font-medium text-white flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-[#1793d1]/20 text-[#1793d1] flex items-center justify-center font-mono text-xs">1</span>
+                            Flasheo de la ISO de GParted Live
+                        </h4>
+                        <p class="text-xs text-gray-400">
+                            Usa la memoria SanDisk de 32GB de plástico. Todo su contenido será eliminado.
+                        </p>
+                        <div class="space-y-2 text-sm text-gray-300">
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Descargar la ISO oficial estable para <strong class="text-white">amd64</strong> de GParted Live.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Abrir <strong class="text-white">KDE ISO Image Writer</strong> en tu KDE Plasma actual.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Seleccionar la ISO descargada y marcar con cuidado tu USB SanDisk (32GB).</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Hacer clic en <strong class="text-white">Write</strong>, ingresar contraseña y esperar la confirmación de éxito.</span>
+                            </label>
+                        </div>
+                        <div class="flex justify-end pt-4">
+                            <button onclick="goToStep(2)" class="px-4 py-2 bg-[#1793d1] hover:bg-[#137cb1] text-white text-xs font-semibold rounded-lg transition">Siguiente Paso &rarr;</button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2 Panel -->
+                    <div id="panel-2" class="space-y-4 hidden">
+                        <h4 class="text-base font-medium text-white flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-[#1793d1]/20 text-[#1793d1] flex items-center justify-center font-mono text-xs">2</span>
+                            Arrancar desde la USB Live en tu Acer Aspire
+                        </h4>
+                        <div class="space-y-2 text-sm text-gray-300">
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Apagar o reiniciar la laptop dejando la USB SanDisk conectada.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Apenas encienda la pantalla, machacar <strong class="text-white">F12</strong> para el Menú de Arranque (si no funciona, entra con <strong class="text-white">F2</strong> y habilita la opción de "Boot Menu" en la BIOS).</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Seleccionar la USB SanDisk y elegir la primera opción en GRUB: <strong class="text-white">GParted Live (Default settings)</strong>.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Seguir el asistente de texto: Elegir <strong class="text-yellow-400">"Don't touch keymap"</strong>, luego escribir <strong class="text-yellow-400">"25"</strong> para Español, y presionar <strong class="text-yellow-400">Enter</strong> para el entorno gráfico por defecto.</span>
+                            </label>
+                        </div>
+                        <div class="flex justify-between pt-4">
+                            <button onclick="goToStep(1)" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-semibold rounded-lg transition">&larr; Atrás</button>
+                            <button onclick="goToStep(3)" class="px-4 py-2 bg-[#1793d1] hover:bg-[#137cb1] text-white text-xs font-semibold rounded-lg transition">Siguiente Paso &rarr;</button>
+                        </div>
+                    </div>
+
+                    <!-- Step 3 Panel -->
+                    <div id="panel-3" class="space-y-4 hidden">
+                        <h4 class="text-base font-medium text-white flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-[#1793d1]/20 text-[#1793d1] flex items-center justify-center font-mono text-xs">3</span>
+                            Ejecución de la Cirugía de LVM (Consola)
+                        </h4>
+                        <p class="text-xs text-gray-400">
+                            Abre la terminal en el escritorio de GParted Live. No usaremos la GUI de GParted porque con LVM es más rápido, seguro y limpio por consola.
+                        </p>
+
+                        <!-- Terminal Practice Sandbox -->
+                        <div class="bg-[#0f1419] border border-gray-800 rounded-xl overflow-hidden shadow-2xl">
+                            <!-- Terminal Header -->
+                            <div class="bg-gray-900 px-4 py-2.5 flex items-center justify-between border-b border-gray-800">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-3 h-3 rounded-full bg-red-500"></span>
+                                    <span class="w-3 h-3 rounded-full bg-yellow-500"></span>
+                                    <span class="w-3 h-3 rounded-full bg-green-500"></span>
+                                    <span class="text-xs text-gray-400 font-mono ml-2">user@gparted-live: ~</span>
+                                </div>
+                                <span class="text-[10px] text-gray-500 font-mono">LVM Mode</span>
+                            </div>
+
+                            <!-- Terminal Content -->
+                            <div id="term-body" class="p-4 font-mono-code text-xs space-y-3 h-64 overflow-y-auto bg-black text-[#c5cdd8]">
+                                <p class="text-gray-500"># Simulador de Terminal LVM de la ISO Live</p>
+                                <p class="text-gray-500"># Haz clic en los botones de "Simular" abajo en orden para probar</p>
+                                <div id="term-logs">
+                                    <!-- Log elements will append here -->
+                                </div>
+                                <div id="term-prompt" class="flex items-center gap-1">
+                                    <span class="text-emerald-400">user@gparted-live:~$</span>
+                                    <span id="term-typing" class="text-white"></span>
+                                    <span class="w-1.5 h-4 bg-white animate-pulse"></span>
+                                </div>
+                            </div>
+
+                            <!-- Terminal Control Bar -->
+                            <div class="bg-gray-900/60 p-3 border-t border-gray-800 flex flex-wrap gap-2 justify-between items-center">
+                                <span class="text-[10px] text-gray-400">Práctica la secuencia de comandos secuencialmente:</span>
+                                <div class="flex gap-1">
+                                    <button onclick="runSimulatedCmd(1)" id="sim-btn-1" class="px-2.5 py-1 bg-[#1793d1]/20 hover:bg-[#1793d1]/40 text-[#1793d1] border border-[#1793d1]/40 text-[10px] font-semibold rounded transition">
+                                        1. Detectar LVM
+                                    </button>
+                                    <button onclick="runSimulatedCmd(2)" id="sim-btn-2" disabled class="px-2.5 py-1 bg-gray-800 text-gray-500 border border-gray-700 text-[10px] font-semibold rounded transition cursor-not-allowed">
+                                        2. Activar LVM
+                                    </button>
+                                    <button onclick="runSimulatedCmd(3)" id="sim-btn-3" disabled class="px-2.5 py-1 bg-gray-800 text-gray-500 border border-gray-700 text-[10px] font-semibold rounded transition cursor-not-allowed">
+                                        3. Reducir Home
+                                    </button>
+                                    <button onclick="runSimulatedCmd(4)" id="sim-btn-4" disabled class="px-2.5 py-1 bg-gray-800 text-gray-500 border border-gray-700 text-[10px] font-semibold rounded transition cursor-not-allowed">
+                                        4. Expandir Root
+                                    </button>
+                                    <button onclick="runSimulatedCmd(5)" id="sim-btn-5" disabled class="px-2.5 py-1 bg-gray-800 text-gray-500 border border-gray-700 text-[10px] font-semibold rounded transition cursor-not-allowed">
+                                        5. Verificar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Real commands with copy feature -->
+                        <div class="space-y-3">
+                            <h5 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Comandos Reales listos para copiar</h5>
+                            
+                            <div class="bg-gray-950 p-3 rounded-lg border border-gray-800 flex items-center justify-between text-xs font-mono-code">
+                                <div class="overflow-x-auto text-gray-300">
+                                    <span class="text-gray-500"># 1. Activar grupo</span><br>
+                                    <span>sudo vgscan && sudo vgchange -ay</span>
+                                </div>
+                                <button onclick="copyCmd('sudo vgscan && sudo vgchange -ay', this)" class="ml-4 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded border border-gray-700 hover:text-white transition">Copiar</button>
+                            </div>
+
+                            <div class="bg-gray-950 p-3 rounded-lg border border-gray-800 flex items-center justify-between text-xs font-mono-code">
+                                <div class="overflow-x-auto text-gray-300">
+                                    <span class="text-gray-500"># 2. Reducir Home</span><br>
+                                    <span class="text-pink-400" id="cmd-reduce">sudo lvreduce --resizefs -L 160.3G /dev/ArchinstallVg/home</span>
+                                </div>
+                                <button id="btn-copy-reduce" onclick="copyCmd(document.getElementById('cmd-reduce').innerText, this)" class="ml-4 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded border border-gray-700 hover:text-white transition">Copiar</button>
+                            </div>
+
+                            <div class="bg-gray-950 p-3 rounded-lg border border-gray-800 flex items-center justify-between text-xs font-mono-code">
+                                <div class="overflow-x-auto text-gray-300">
+                                    <span class="text-gray-500"># 3. Sumar todo el espacio libre a Root</span><br>
+                                    <span class="text-emerald-400">sudo lvextend --resizefs -l +100%FREE /dev/ArchinstallVg/root</span>
+                                </div>
+                                <button onclick="copyCmd('sudo lvextend --resizefs -l +100%FREE /dev/ArchinstallVg/root', this)" class="ml-4 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded border border-gray-700 hover:text-white transition">Copiar</button>
+                            </div>
+                        </div>
+
+                        <!-- Checkboxes for state tracking -->
+                        <div class="space-y-2 text-sm text-gray-300 pt-2">
+                            <label class="flex items-start gap-2.5 p-2 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Ejecuté la activación de LVM con éxito.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Reduje la partición `/home` al tamaño configurado.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Expandí la raíz `/` con el 100% del espacio recuperado.</span>
+                            </label>
+                        </div>
+
+                        <div class="flex justify-between pt-4">
+                            <button onclick="goToStep(2)" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-semibold rounded-lg transition">&larr; Atrás</button>
+                            <button onclick="goToStep(4)" class="px-4 py-2 bg-[#1793d1] hover:bg-[#137cb1] text-white text-xs font-semibold rounded-lg transition">Siguiente Paso &rarr;</button>
+                        </div>
+                    </div>
+
+                    <!-- Step 4 Panel -->
+                    <div id="panel-4" class="space-y-4 hidden">
+                        <h4 class="text-base font-medium text-white flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-[#1793d1]/20 text-[#1793d1] flex items-center justify-center font-mono text-xs">4</span>
+                            Retorno Seguro a tu Arch Linux
+                        </h4>
+                        <p class="text-xs text-gray-400">
+                            Hora de cerrar el quirófano y volver a tu KDE Plasma a disfrutar el nuevo espacio.
+                        </p>
+                        <div class="space-y-2 text-sm text-gray-300">
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Confirmar que `sudo lvs` muestra los tamaños actualizados correctos.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Hacer doble clic en el botón <strong class="text-red-400">Exit / Red Power</strong> del escritorio Live y seleccionar <strong class="text-white">Reboot</strong>.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Retirar la USB SanDisk de la laptop apenas el sistema te lo pida en pantalla, y pulsar <strong class="text-white">Enter</strong>.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded hover:bg-gray-950/40 cursor-pointer">
+                                <input type="checkbox" onchange="toggleStepCheck(this)" class="mt-1 accent-[#1793d1] rounded">
+                                <span>Iniciar sesión normalmente en tu Arch Linux y comprobar tu espacio real en consola con `df -h`.</span>
+                            </label>
+                        </div>
+                        <div class="flex justify-between pt-4">
+                            <button onclick="goToStep(3)" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-semibold rounded-lg transition">&larr; Atrás</button>
+                            <button onclick="finishWizard()" class="px-5 py-2 bg-green-600 hover:bg-green-500 text-white text-xs font-semibold rounded-lg transition shadow-lg shadow-green-900/30">¡Terminar Cirugía con Éxito!</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Troubleshooting Guide -->
+                <div class="bg-[#24292c] p-6 rounded-xl border border-gray-800">
+                    <h3 class="text-lg font-semibold text-white mb-4">🩺 Diagnósticos y Primeros Auxilios</h3>
+                    <div class="space-y-4 text-xs sm:text-sm">
+                        <details class="group bg-gray-950/40 rounded-lg border border-gray-800 p-3 cursor-pointer">
+                            <summary class="font-medium text-gray-200 flex justify-between items-center select-none">
+                                <span>¿Qué pasa si vgchange no detecta el Grupo de Volúmenes (LVM)?</span>
+                                <span class="transition group-open:rotate-180 text-[#1793d1]">&darr;</span>
+                            </summary>
+                            <p class="text-gray-400 mt-2 pl-1 leading-relaxed">
+                                Si estás usando una ISO de GParted Live muy antigua, podría no cargar los módulos LVM por defecto. En la terminal de la ISO, corre: <br>
+                                <code class="font-mono bg-black/60 text-yellow-500 px-1.5 py-0.5 rounded">sudo modprobe dm-mod</code> y luego vuelve a intentar con <code class="font-mono bg-black/60 text-yellow-500 px-1.5 py-0.5 rounded">sudo vgchange -ay</code>.
+                            </p>
+                        </details>
+
+                        <details class="group bg-gray-950/40 rounded-lg border border-gray-800 p-3 cursor-pointer">
+                            <summary class="font-medium text-gray-200 flex justify-between items-center select-none">
+                                <span>¿Hay peligro de pérdida de datos en mi partición /home?</span>
+                                <span class="transition group-open:rotate-180 text-[#1793d1]">&darr;</span>
+                            </summary>
+                            <p class="text-gray-400 mt-2 pl-1 leading-relaxed">
+                                Al usar la opción <code class="font-mono bg-black/60 text-pink-400 px-1">--resizefs</code>, LVM calcula de forma matemática el tamaño mínimo requerido del sistema de archivos ext4 y se niega rotundamente a achicar la partición si corre peligro algún dato útil. Mientras reduzcas a un tamaño superior al espacio actualmente usado (que en tu caso son 57 GB de 190.3 GB, dejándolo en un holgadísimo margen de 160.3 GB), la integridad es del 100%.
+                            </p>
+                        </details>
+
+                        <details class="group bg-gray-950/40 rounded-lg border border-gray-800 p-3 cursor-pointer">
+                            <summary class="font-medium text-gray-200 flex justify-between items-center select-none">
+                                <span>¿Cómo limpio el caché de pacman para que no se vuelva a llenar root?</span>
+                                <span class="transition group-open:rotate-180 text-[#1793d1]">&darr;</span>
+                            </summary>
+                            <p class="text-gray-400 mt-2 pl-1 leading-relaxed">
+                                En tu Arch ya iniciado, una buena práctica para que Celeron y tu Kingston respiren es eliminar versiones antiguas de los paquetes descargados usando: <br>
+                                <code class="font-mono bg-black/60 text-yellow-500 px-1.5 py-0.5 rounded">sudo paccache -r</code> (conserva solo las últimas 3 versiones) o puedes programar un systemd timer para hacerlo automático.
+                            </p>
+                        </details>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Custom Modal instead of window.alert() -->
+    <div id="finish-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-[#24292c] border border-gray-800 rounded-xl max-w-md w-full p-6 shadow-2xl relative">
+            <div class="flex items-center gap-3 text-green-400 mb-4">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <h3 class="text-lg font-bold text-white">¡Cirugía Teórica Completada!</h3>
+            </div>
+            <p class="text-sm text-gray-300 mb-6 leading-relaxed">
+                Has aprendido y simulado con éxito todo el proceso de redimensión lógica de tus volúmenes de disco LVM. 
+                <br><br>
+                Ya estás listo para realizar la cirugía de manera real en tu laptop <strong>Acer Aspire</strong> con tu memoria USB SanDisk de 32GB. ¡Mucho éxito en el proceso físico!
+            </p>
+            <div class="flex justify-end">
+                <button onclick="closeModal()" class="px-4 py-2 bg-[#1793d1] hover:bg-[#137cb1] text-white font-semibold text-xs rounded-lg transition">
+                    Entendido
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interactive JS logic -->
+    <script>
+        // Global State
+        const diskTotal = 223.6;
+        const bootSize = 1.0;
+        let rootSize = 62.0; // Dynamic based on slider
+        let homeSize = 160.3; // Dynamic based on slider
+        let checkedSteps = new Set();
+        let currentStepIdx = 1;
+        let activeSimStep = 1;
+
+        // Element references
+        const sizeSlider = document.getElementById('size-slider');
+        const visualRoot = document.getElementById('visual-root');
+        const visualHome = document.getElementById('visual-home');
+        const visualRootLbl = document.getElementById('visual-root-lbl');
+        const visualHomeLbl = document.getElementById('visual-home-lbl');
+        
+        const sliderRootVal = document.getElementById('slider-root-val');
+        const infoRoot = document.getElementById('info-root');
+        const infoHome = document.getElementById('info-home');
+        const infoTransferred = document.getElementById('info-transferred');
+        const infoFreeHome = document.getElementById('info-free-home');
+        
+        const cmdReduce = document.getElementById('cmd-reduce');
+        const termLogs = document.getElementById('term-logs');
+        const termTyping = document.getElementById('term-typing');
+        const termBody = document.getElementById('term-body');
+
+        // Quiz State
+        let quizAnswers = { 1: null, 2: null };
+
+        // Handle Slider inputs
+        sizeSlider.addEventListener('input', (e) => {
+            const desiredRoot = parseInt(e.target.value);
+            const addedGigs = desiredRoot - 32;
+            
+            rootSize = desiredRoot;
+            homeSize = (190.3 - addedGigs).toFixed(1);
+
+            // Update DOM Values
+            sliderRootVal.innerText = `${rootSize} GB`;
+            infoRoot.innerText = `${rootSize.toFixed(1)} GiB`;
+            infoHome.innerText = `${homeSize} GiB`;
+            infoTransferred.innerText = `+${addedGigs.toFixed(1)} GiB`;
+            infoFreeHome.innerText = `~${(121 - addedGigs).toFixed(1)} GiB libres`;
+
+            // Update real-time command syntax
+            cmdReduce.innerHTML = `sudo lvreduce --resizefs -L ${homeSize}G /dev/ArchinstallVg/home`;
+
+            // Update Partition bar widths proportionally
+            const rootPct = (rootSize / diskTotal) * 100;
+            const homePct = (homeSize / diskTotal) * 100;
+
+            visualRoot.style.width = `${Math.max(rootPct, 10)}%`;
+            visualHome.style.width = `${Math.max(homePct, 15)}%`;
+
+            visualRootLbl.innerText = `${rootSize}G`;
+            visualHomeLbl.innerText = `${homeSize}G`;
+        });
+
+        // Copy commands to clipboard safely
+        function copyCmd(text, button) {
+            const tempInput = document.createElement('input');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            // UI feedback
+            const originalText = button.innerText;
+            button.innerText = '¡Copiado!';
+            button.classList.remove('bg-gray-800', 'text-gray-300');
+            button.classList.add('bg-green-700', 'text-white');
+            
+            setTimeout(() => {
+                button.innerText = originalText;
+                button.classList.remove('bg-green-700', 'text-white');
+                button.classList.add('bg-gray-800', 'text-gray-300');
+            }, 1800);
+        }
+
+        // Checklist system
+        function toggleStepCheck(checkbox) {
+            const labelText = checkbox.nextElementSibling.innerText;
+            if (checkbox.checked) {
+                checkedSteps.add(labelText);
+            } else {
+                checkedSteps.delete(labelText);
+            }
+            updateProgressBar();
+        }
+
+        function updateProgressBar() {
+            // There are 15 checkboxes total across the assistant
+            const totalCheckboxes = document.querySelectorAll('input[type="checkbox"]').length;
+            const checkedCount = checkedSteps.size;
+            const percentage = Math.round((checkedCount / totalCheckboxes) * 100);
+
+            document.getElementById('progress-percentage').innerText = `${percentage}%`;
+            document.getElementById('wizard-progress-bar').style.width = `${percentage}%`;
+        }
+
+        // Navigation Tabs Wizard
+        function goToStep(stepNum) {
+            // Hide all panels
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`panel-${i}`).classList.add('hidden');
+                document.getElementById(`tab-${i}`).classList.remove('border-[#1793d1]', 'text-white');
+                document.getElementById(`tab-${i}`).classList.add('border-transparent', 'text-gray-400');
+            }
+
+            // Show target panel
+            document.getElementById(`panel-${stepNum}`).classList.remove('hidden');
+            const targetTab = document.getElementById(`tab-${stepNum}`);
+            targetTab.classList.remove('border-transparent', 'text-gray-400');
+            targetTab.classList.add('border-[#1793d1]', 'text-white');
+            
+            currentStepIdx = stepNum;
+        }
+
+        function finishWizard() {
+            document.getElementById('finish-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('finish-modal').classList.add('hidden');
+        }
+
+        // Quiz Logic
+        function answerQuiz(questionNum, isCorrect, button) {
+            const parent = button.parentElement;
+            const buttons = parent.querySelectorAll('button');
+            
+            // Clear selections
+            buttons.forEach(b => {
+                b.classList.remove('bg-emerald-600', 'bg-red-600', 'text-white', 'border-transparent');
+                b.classList.add('bg-gray-800', 'text-gray-300', 'border-gray-700');
+            });
+
+            if (isCorrect) {
+                button.classList.remove('bg-gray-800', 'text-gray-300');
+                button.classList.add('bg-emerald-600', 'text-white', 'border-transparent');
+                quizAnswers[questionNum] = true;
+            } else {
+                button.classList.remove('bg-gray-800', 'text-gray-300');
+                button.classList.add('bg-red-600', 'text-white', 'border-transparent');
+                quizAnswers[questionNum] = false;
+            }
+
+            // Check if all correct
+            if (quizAnswers[1] === true && quizAnswers[2] === true) {
+                document.getElementById('quiz-status').innerText = 'Listo';
+                document.getElementById('quiz-status').className = 'text-xs bg-emerald-500/20 text-emerald-500 px-2 py-0.5 rounded-full font-normal';
+                document.getElementById('quiz-success-msg').classList.remove('hidden');
+            } else {
+                document.getElementById('quiz-status').innerText = 'Revisar respuestas';
+                document.getElementById('quiz-status').className = 'text-xs bg-red-500/20 text-red-500 px-2 py-0.5 rounded-full font-normal';
+                document.getElementById('quiz-success-msg').classList.add('hidden');
+            }
+        }
+
+        // Simulated terminal commands database
+        const commandsDb = {
+            1: {
+                input: 'sudo vgscan',
+                output: [
+                    'Scanning all devices for LVM physical volumes.',
+                    'Found volume group "ArchinstallVg" using metadata type lvm2'
+                ],
+                nextBtn: 2
+            },
+            2: {
+                input: 'sudo vgchange -ay',
+                output: [
+                    '2 logical volume(s) in volume group "ArchinstallVg" now active'
+                ],
+                nextBtn: 3
+            },
+            3: {
+                input: `sudo lvreduce --resizefs -L [HOMESIZE]G /dev/ArchinstallVg/home`,
+                output: [
+                    'fsck 1.47.0 (5-Feb-2026)',
+                    '/dev/ArchinstallVg/home: clean, 24534/12472320 files, 15024213/49889280 blocks',
+                    'Checking the filesystem size...',
+                    'Resizing the filesystem on /dev/ArchinstallVg/home to [BLOCKS] blocks.',
+                    'The filesystem on /dev/ArchinstallVg/home is now [BLOCKS] (4k) blocks long.',
+                    'Size of logical volume ArchinstallVg/home changed from 190.30 GiB to [HOMESIZE] GiB.',
+                    'Logical volume ArchinstallVg/home successfully resized.'
+                ],
+                nextBtn: 4
+            },
+            4: {
+                input: 'sudo lvextend --resizefs -l +100%FREE /dev/ArchinstallVg/root',
+                output: [
+                    'Size of logical volume ArchinstallVg/root changed from 32.00 GiB to [ROOTSIZE] GiB.',
+                    'Logical volume ArchinstallVg/root successfully resized.',
+                    'resize2fs 1.47.0 (5-Feb-2026)',
+                    'Resizing the filesystem on /dev/ArchinstallVg/root to [ROOTBLOCKS] (4k) blocks.',
+                    'The filesystem on /dev/ArchinstallVg/root is now [ROOTBLOCKS] (4k) blocks long.'
+                ],
+                nextBtn: 5
+            },
+            5: {
+                input: 'sudo lvs',
+                output: [
+                    '  LV   VG             Attr       LSize    Pool Origin Data%  Meta%  Move Log Cpy%Sync Convert',
+                    '  home ArchinstallVg  -wi-a----- [HOMESIZE]g                                                    ',
+                    '  root ArchinstallVg  -wi-a-----  [ROOTSIZE]g                                                    '
+                ],
+                nextBtn: null
+            }
+        };
+
+        // Simulated Terminal Core
+        function runSimulatedCmd(stepId) {
+            if (stepId !== activeSimStep) return;
+
+            const cmdObj = commandsDb[stepId];
+            let typedCmd = cmdObj.input
+                .replace('[HOMESIZE]', homeSize)
+                .replace('[ROOTSIZE]', rootSize);
+
+            // Simulation of typing effect
+            let i = 0;
+            termTyping.innerText = '';
+            
+            // Disable buttons during typing
+            disableAllSimBtns();
+
+            const typingInterval = setInterval(() => {
+                if (i < typedCmd.length) {
+                    termTyping.innerText += typedCmd.charAt(i);
+                    i++;
+                } else {
+                    clearInterval(typingInterval);
+                    executeSimulatedCmd(stepId, cmdObj, typedCmd);
+                }
+            }, 30);
+        }
+
+        function executeSimulatedCmd(stepId, cmdObj, typedCmd) {
+            setTimeout(() => {
+                // Append command to log
+                const cmdLine = document.createElement('div');
+                cmdLine.innerHTML = `<span class="text-emerald-400">user@gparted-live:~$</span> <span class="text-white">${typedCmd}</span>`;
+                termLogs.appendChild(cmdLine);
+                termTyping.innerText = '';
+
+                // Generate parsed outputs
+                const calculatedBlocksHome = Math.round((parseFloat(homeSize) * 1024 * 1024) / 4);
+                const calculatedBlocksRoot = Math.round((parseFloat(rootSize) * 1024 * 1024) / 4);
+
+                cmdObj.output.forEach(line => {
+                    const parsedLine = line
+                        .replaceAll('[HOMESIZE]', homeSize)
+                        .replaceAll('[ROOTSIZE]', rootSize)
+                        .replaceAll('[BLOCKS]', calculatedBlocksHome)
+                        .replaceAll('[ROOTBLOCKS]', calculatedBlocksRoot);
+
+                    const outputLine = document.createElement('div');
+                    outputLine.className = 'text-gray-400 mt-0.5 whitespace-pre-wrap';
+                    outputLine.innerText = parsedLine;
+                    termLogs.appendChild(outputLine);
+                });
+
+                // Scroll to bottom
+                termBody.scrollTop = termBody.scrollHeight;
+
+                // Move active step
+                activeSimStep = cmdObj.nextBtn;
+                updateSimBtns();
+
+            }, 400);
+        }
+
+        function disableAllSimBtns() {
+            for (let idx = 1; idx <= 5; idx++) {
+                const btn = document.getElementById(`sim-btn-${idx}`);
+                btn.disabled = true;
+                btn.className = "px-2.5 py-1 bg-gray-800 text-gray-500 border border-gray-700 text-[10px] font-semibold rounded transition cursor-not-allowed";
+            }
+        }
+
+        function updateSimBtns() {
+            disableAllSimBtns();
+            if (activeSimStep === null) return; // Sequence done
+
+            const nextActiveBtn = document.getElementById(`sim-btn-${activeSimStep}`);
+            if (nextActiveBtn) {
+                nextActiveBtn.disabled = false;
+                nextActiveBtn.className = "px-2.5 py-1 bg-[#1793d1]/20 hover:bg-[#1793d1]/40 text-[#1793d1] border border-[#1793d1]/40 text-[10px] font-semibold rounded transition";
+            }
+        }
+
+        // Initialize view values
+        window.onload = function() {
+            // Trigger input slider render initial
+            sizeSlider.dispatchEvent(new Event('input'));
+        }
+    </script>
+
+</body>
+</html>
